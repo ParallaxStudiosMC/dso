@@ -130,16 +130,20 @@ impl Config {
                     && directories.insert(lobby.directory.clone()),
                 "invalid or duplicate lobby directory"
             );
-            let settings: toml::Value = toml::from_str(
-                &fs::read_to_string(lobby.directory.join("pumpkin.toml"))?
-            ).with_context(|| format!("lobby {} pumpkin.toml", lobby.name))?;
-            let configured = settings.get("networking")
+            let settings: toml::Value =
+                toml::from_str(&fs::read_to_string(lobby.directory.join("pumpkin.toml"))?)
+                    .with_context(|| format!("lobby {} pumpkin.toml", lobby.name))?;
+            let configured = settings
+                .get("networking")
                 .and_then(|value| value.get("java"))
                 .and_then(|value| value.get("address"))
                 .and_then(toml::Value::as_str)
                 .with_context(|| format!("lobby {} needs networking.java.address", lobby.name))?;
-            ensure!(configured.parse::<SocketAddrV4>().ok() == Some(lobby.address),
-                "lobby {} address must match its pumpkin.toml", lobby.name);
+            ensure!(
+                configured.parse::<SocketAddrV4>().ok() == Some(lobby.address),
+                "lobby {} address must match its pumpkin.toml",
+                lobby.name
+            );
         }
         let run_directory = base.join(&config.run_directory);
         fs::create_dir_all(&run_directory)?;

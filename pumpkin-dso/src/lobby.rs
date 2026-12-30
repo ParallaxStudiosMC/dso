@@ -37,7 +37,11 @@ pub async fn supervise(
                 .spawn()
             {
                 Ok(mut child) => {
-                    eprintln!("{} started (pid {})", lobby.name, child.id().unwrap_or_default());
+                    eprintln!(
+                        "{} started (pid {})",
+                        lobby.name,
+                        child.id().unwrap_or_default()
+                    );
                     let started = Instant::now();
                     let mut ready = false;
                     loop {

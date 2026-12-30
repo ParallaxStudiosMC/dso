@@ -44,7 +44,9 @@ async fn main() -> Result<()> {
 #[cfg(unix)]
 async fn terminate_signal() {
     match tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
-        Ok(mut signal) => { signal.recv().await; }
+        Ok(mut signal) => {
+            signal.recv().await;
+        }
         Err(error) => eprintln!("Could not listen for SIGTERM: {error}"),
     }
 }
