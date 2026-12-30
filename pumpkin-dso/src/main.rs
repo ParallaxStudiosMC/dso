@@ -15,6 +15,7 @@ async fn main() -> Result<()> {
         .unwrap_or_else(|| PathBuf::from("dso-config.toml"));
     let path = path.canonicalize().context("config path")?;
     let config = config::Config::load(&path)?;
+    let bootstrap = lobby::Bootstrap::from_environment(&config)?;
     let token = env::var("PARALLAX_DSO_TOKEN").context("set PARALLAX_DSO_TOKEN")?;
     ensure!(
         (16..=256).contains(&token.len()) && !token.trim().is_empty(),
@@ -24,16 +25,23 @@ async fn main() -> Result<()> {
         .await
         .with_context(|| format!("bind {}", config.bridge))?;
     let (shutdown, stopped) = oneshot::channel();
-    let task = tokio::spawn(manager::run(listener, config, path, token, stopped));
+    let mut task = tokio::spawn(manager::run(
+        listener, config, path, token, bootstrap, stopped,
+    ));
     tokio::select! {
+        result = &mut task => {
+            result?;
+            return Ok(());
+        }
         result = tokio::signal::ctrl_c() => { result?; }
         _ = terminate_signal() => {}
         _ = async {
             use tokio::io::{AsyncBufReadExt, BufReader};
             let mut lines = BufReader::new(tokio::io::stdin()).lines();
             while let Ok(Some(line)) = lines.next_line().await {
-                if line.trim() == "stop" { break; }
+                if line.trim() == "stop" { return; }
             }
+            std::future::pending::<()>().await;
         } => {}
     }
     let _ = shutdown.send(());

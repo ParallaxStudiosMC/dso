@@ -21,9 +21,22 @@ pub struct Config {
     pub request_timeout_secs: u64,
     pub stop_grace_secs: u64,
     pub lobbies: Vec<Lobby>,
+    #[serde(default, rename = "parallax-dso-autostart")]
+    _autostart: AutostartSettings,
     pub gamemodes: BTreeMap<String, Gamemode>,
     #[serde(default)]
     pub menu: MenuSettings,
+}
+
+#[derive(Default, Deserialize)]
+#[serde(default, deny_unknown_fields)]
+pub struct AutostartSettings {
+    #[serde(rename = "enabled")]
+    _enabled: Option<bool>,
+    #[serde(rename = "executable")]
+    _executable: Option<PathBuf>,
+    #[serde(rename = "token_file")]
+    _token_file: Option<PathBuf>,
 }
 
 #[derive(Clone, Deserialize)]

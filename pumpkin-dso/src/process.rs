@@ -42,6 +42,10 @@ pub async fn launch(
         .current_dir(directory.path())
         .env_remove("PARALLAX_DSO_TOKEN")
         .env_remove("PARALLAX_DSO_CONFIG")
+        .env_remove("PARALLAX_DSO_BOOTSTRAP_LOBBY")
+        .env_remove("PARALLAX_DSO_BOOTSTRAP_PID")
+        .env_remove("PARALLAX_DSO_AUTOSTART_OWNER")
+        .env("PARALLAX_DSO_MANAGED", "1")
         .stdin(Stdio::piped())
         .kill_on_drop(true);
     drop(reservation);

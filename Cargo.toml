@@ -2,6 +2,7 @@
 resolver = "2"
 members = [
     "pumpkin-dso",
+    "pumpkin-dso-autostart",
     "pumpkin-dso-navigator",
     "shared-proto",
 ]

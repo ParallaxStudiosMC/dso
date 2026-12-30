@@ -67,6 +67,7 @@ pub async fn run(
     config: Config,
     config_path: std::path::PathBuf,
     token: String,
+    bootstrap: Option<crate::lobby::Bootstrap>,
     mut shutdown: oneshot::Receiver<()>,
 ) {
     let instances: Arc<Mutex<HashMap<String, InstanceInfo>>> = Arc::default();
@@ -92,6 +93,8 @@ pub async fn run(
             config_path.clone(),
             lobby_sender.clone(),
             stop_lobbies.subscribe(),
+            bootstrap.clone().filter(|boot| boot.name == lobby.name),
+            token.clone(),
         ));
     }
     let mut manager = Manager {
@@ -124,7 +127,10 @@ pub async fn run(
                 }
             },
             Some(_) = connections.join_next(), if !connections.is_empty() => {}
-            Some(event) = bridge_events.recv() => manager.bridge_event(&mut *instances.lock().await, event),
+            Some(event) = bridge_events.recv() => match event {
+                BridgeEvent::Stop => break,
+                event => manager.bridge_event(&mut *instances.lock().await, event),
+            },
             Some(crate::lobby::LobbyEvent::State { name, address, ready }) = lobby_events.recv() => {
                 manager.lobbies.insert(name.clone(), LobbyStatus { name, port: address.port(), ready });
                 manager.send_lobbies();
@@ -139,6 +145,7 @@ pub async fn run(
         }
     }
 
+    drop(listener);
     manager.shutdown.send_replace(true);
     let mut active = std::mem::take(&mut *instances.lock().await);
     let mut awaiting = HashSet::new();
@@ -389,7 +396,7 @@ impl Manager {
                         }
                     }
                 }
-                Incoming::Hello { .. } => {}
+                Incoming::Hello { .. } | Incoming::Probe { .. } | Incoming::Stop { .. } => {}
                 Incoming::LobbyRequest => self.send_lobbies(),
             },
             _ => {}

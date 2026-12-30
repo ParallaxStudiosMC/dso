@@ -7,7 +7,7 @@ The Rust orchestrator runs independently of Pumpkin, supervises configured lobby
 Install Rust 1.100 or newer, the native linker for the server OS, JDK 21 or newer, and Maven. The Rust plugin pins the SDK revision from Pumpkin 0.3.1 and uses that release's native WIT loader. Build against the matching SDK when changing Pumpkin versions. The bridge compiles against the Velocity 3.4 API. For a Minecraft Java 26.4.1 client with Pumpkin 0.3.1, run Velocity 4.4.1 on Java 25. [Velocity 4.4.1 release notes](https://github.com/PaperMC/Velocity/releases/tag/v4.4.1)
 
 ```sh
-cargo build --locked --release -p pumpkin-dso -p pumpkin-dso-navigator
+cargo build --locked --release -p pumpkin-dso -p pumpkin-dso-navigator -p pumpkin-dso-autostart
 mvn -f velocity-dso-bridge/pom.xml package
 ```
 
@@ -23,6 +23,21 @@ mvn -f velocity-dso-bridge/pom.xml package
 4. Configure Velocity modern forwarding in each lobby and game template. Enable `[networking.proxy]` and `[networking.proxy.velocity]` and use Velocity's forwarding secret. Set the same private `PARALLAX_DSO_TOKEN` in the orchestrator and Velocity environments. Use a separate token of 16–256 bytes for this bridge. Its default address is `127.0.0.1:9001`. If you change the port in TOML, set `PARALLAX_DSO_PORT` on Velocity to match.
 
 Start the orchestrator once, then start Velocity. The orchestrator starts each configured lobby and restarts it after a crash with increasing delays when it repeatedly fails. Velocity sends players to another ready lobby when available. With one lobby, it waits up to 20 seconds for that lobby to restart. Players already in a game remain there. Type `stop` in the orchestrator console for a graceful shutdown.
+
+## Start the DSO with Pumpkin
+
+To start Pumpkin directly, install the autostart plugin in the lobby's `plugins/` folder. Use `pumpkin_dso_autostart.dll` on Windows and `libpumpkin_dso_autostart.so` on Linux. Set the following in the DSO configuration, with paths relative to that file.
+
+```toml
+[parallax-dso-autostart]
+enabled = true
+executable = "pumpkin-dso.exe"
+token_file = "dso-token.txt"
+```
+
+Use the Linux executable name on Linux. Put the same private bridge token used by Velocity in the token file, or provide it through `PARALLAX_DSO_TOKEN` when starting Pumpkin. Start Pumpkin from a directory listed in `[[lobbies]]`, with the configuration at `plugins/dso-config.toml`, or set `PARALLAX_DSO_CONFIG` to its path. Autostart is enabled when the section is omitted, and its default executable is beside the config.
+
+When Pumpkin starts, the plugin starts the standalone DSO and hands it the running lobby. The DSO supervises that lobby and restarts it after a crash. A clean shutdown of the Pumpkin process that started the DSO asks the DSO to stop. An already running DSO is reused. Startup errors and DSO output are written to `plugins/parallax-dso-autostart.log`. Set `enabled = false` to start the DSO separately.
 
 [Pumpkin proxy configuration](https://docs.pumpkinmc.org/config/proxy) · [Pumpkin console setup](https://docs.pumpkinmc.org/admin/server-hosters) · [Velocity 3.4 API](https://jd.papermc.io/velocity/3.4.0/)
 

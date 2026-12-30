@@ -13,6 +13,8 @@ const IO_TIMEOUT: Duration = Duration::from_secs(3);
 #[serde(tag = "action", rename_all = "snake_case")]
 pub enum Incoming {
     Hello { token: String },
+    Probe { token: String },
+    Stop { token: String },
     Spawn { gamemode: String, uuid: Uuid },
     Registered { name: String, ok: bool },
     Unregistered { name: String, ok: bool },
@@ -61,6 +63,7 @@ pub enum BridgeEvent {
     Connected(Uuid, mpsc::Sender<Outgoing>),
     Message(Uuid, Incoming),
     Disconnected(Uuid),
+    Stop,
 }
 
 pub async fn serve(
@@ -73,6 +76,23 @@ pub async fn serve(
         .await?
         .context("bridge closed before hello")??;
     match serde_json::from_str::<Incoming>(&hello)? {
+        Incoming::Probe { token: supplied } if supplied == token => {
+            timeout(
+                IO_TIMEOUT,
+                socket.send(r#"{"action":"probe-ok"}"#.to_owned()),
+            )
+            .await??;
+            return Ok(());
+        }
+        Incoming::Stop { token: supplied } if supplied == token => {
+            timeout(
+                IO_TIMEOUT,
+                socket.send(r#"{"action":"stop-ok"}"#.to_owned()),
+            )
+            .await??;
+            events.send(BridgeEvent::Stop).await?;
+            return Ok(());
+        }
         Incoming::Hello { token: supplied } if supplied == token => {}
         _ => bail!("bridge authentication failed"),
     }

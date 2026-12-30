@@ -12,6 +12,13 @@ idle_timeout_secs = 60
 request_timeout_secs = 8
 stop_grace_secs = 5
 
+[parallax-dso-autostart]
+enabled = true
+# The path is relative to this file. Use "pumpkin-dso" on Linux.
+executable = "pumpkin-dso.exe"
+# Set this to a file containing the same token used by Velocity.
+token_file = "dso-token.txt"
+
 [[lobbies]]
 name = "lobby-1"
 address = "127.0.0.1:25577"
