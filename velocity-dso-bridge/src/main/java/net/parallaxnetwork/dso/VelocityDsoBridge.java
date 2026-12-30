@@ -141,13 +141,14 @@ public final class VelocityDsoBridge {
             player.sendMessage(Component.text("You already have a game request pending."));
             return;
         }
+        if (player.getCurrentServer().map(connection ->
+            lobbies.containsKey(connection.getServerInfo().getName())).orElse(false)) {
+            player.sendMessage(Component.text("You are already in the lobby."));
+            return;
+        }
         RegisteredServer lobby = availableLobby(null);
         if (lobby == null) {
             player.sendMessage(Component.text("The lobby is unavailable."));
-            return;
-        }
-        if (player.getCurrentServer().map(connection -> connection.getServer() == lobby).orElse(false)) {
-            player.sendMessage(Component.text("You are already in the lobby."));
             return;
         }
         connect(player, lobby).completeOnTimeout(false, requestTimeoutMillis, TimeUnit.MILLISECONDS)
