@@ -1,0 +1,17 @@
+[package]
+name = "pumpkin-dso"
+version = "0.1.0"
+edition = "2024"
+
+[dependencies]
+anyhow = "1"
+futures-util = { version = "0.3", features = ["sink"] }
+serde.workspace = true
+serde_json = "1"
+shared-proto.workspace = true
+tempfile = "3"
+tokio = { version = "1", features = ["io-std", "io-util", "macros", "net", "process", "rt", "signal", "sync", "time"] }
+tokio-util = { version = "0.7", features = ["codec"] }
+toml.workspace = true
+tracing = "0.1"
+uuid = { version = "1", features = ["serde", "v4"] }

@@ -1,0 +1,43 @@
+bridge = "127.0.0.1:9001"
+
+# On Linux, use "../bin/pumpkin" or the absolute path to your executable.
+# Paths are relative to this file.
+pumpkin_binary = "../bin/pumpkin.exe"
+# Defaults to pumpkin_dso_navigator.dll on Windows or libpumpkin_dso_navigator.so on Linux
+# next to this config file. The orchestrator copies it into each game instance.
+# navigator_binary = "pumpkin_dso_navigator.dll"
+run_directory = "../runtime/dso"
+ports = [25580, 25650]
+idle_timeout_secs = 60
+request_timeout_secs = 8
+stop_grace_secs = 5
+
+[[lobbies]]
+name = "lobby-1"
+address = "127.0.0.1:25577"
+directory = "../runtime/lobby-1"
+
+[menu]
+title = "Parallax Network"
+rows = 3
+compass_name = "Game Menu"
+compass_slot = 1
+
+[menu.lobby]
+label = "Lobby"
+icon = "minecraft:nether_star"
+menu_slot = 22
+
+[gamemodes.bedwars]
+template = "../templates/bedwars"
+label = "Bed Wars"
+icon = "minecraft:red_bed"
+max_players = 16
+menu_slot = 11
+
+[gamemodes.bridge]
+template = "../templates/bridge"
+label = "Bridge"
+icon = "minecraft:blue_terracotta"
+max_players = 8
+menu_slot = 15

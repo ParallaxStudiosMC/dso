@@ -1,0 +1,195 @@
+use anyhow::{Context, Result, ensure};
+use serde::Deserialize;
+use shared_proto::menu::{MenuEntry, MenuSettings, NavigatorConfig};
+use std::{
+    collections::{BTreeMap, HashSet},
+    fs,
+    net::{Ipv4Addr, SocketAddrV4},
+    path::{Path, PathBuf},
+};
+
+#[derive(Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Config {
+    pub bridge: SocketAddrV4,
+    pub pumpkin_binary: PathBuf,
+    #[serde(default = "default_navigator_binary")]
+    pub navigator_binary: PathBuf,
+    pub run_directory: PathBuf,
+    pub ports: [u16; 2],
+    pub idle_timeout_secs: u64,
+    pub request_timeout_secs: u64,
+    pub stop_grace_secs: u64,
+    pub lobbies: Vec<Lobby>,
+    pub gamemodes: BTreeMap<String, Gamemode>,
+    #[serde(default)]
+    pub menu: MenuSettings,
+}
+
+#[derive(Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Lobby {
+    pub name: String,
+    pub address: SocketAddrV4,
+    pub directory: PathBuf,
+}
+
+#[derive(Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Gamemode {
+    pub template: PathBuf,
+    pub label: String,
+    pub icon: String,
+    pub menu_slot: Option<u8>,
+    pub max_players: usize,
+}
+
+impl Config {
+    pub fn load(path: &Path) -> Result<Self> {
+        let path = path
+            .canonicalize()
+            .with_context(|| format!("opening {}", path.display()))?;
+        let base = path.parent().context("config must be inside a directory")?;
+        let mut config: Self = toml::from_str(&fs::read_to_string(&path)?)?;
+        ensure!(
+            *config.bridge.ip() == Ipv4Addr::LOCALHOST && config.bridge.port() != 0,
+            "bridge must use 127.0.0.1 and a nonzero port"
+        );
+        let [first, last] = config.ports;
+        ensure!(
+            first > 0
+                && first <= last
+                && last - first < 128
+                && !(first..=last).contains(&config.bridge.port()),
+            "child ports must be a range of 1–128 ports that excludes the bridge port"
+        );
+        ensure!(
+            (1..=600).contains(&config.idle_timeout_secs),
+            "idle timeout must be 1–600 seconds"
+        );
+        ensure!(
+            (1..=60).contains(&config.request_timeout_secs),
+            "request timeout must be 1–60 seconds"
+        );
+        ensure!(
+            (1..=60).contains(&config.stop_grace_secs),
+            "stop grace must be 1–60 seconds"
+        );
+        ensure!(
+            !config.gamemodes.is_empty(),
+            "configure at least one gamemode"
+        );
+
+        config.pumpkin_binary = base
+            .join(&config.pumpkin_binary)
+            .canonicalize()
+            .context("Pumpkin executable")?;
+        ensure!(
+            config.pumpkin_binary.is_file(),
+            "Pumpkin executable must be a file"
+        );
+        config.navigator_binary = base
+            .join(&config.navigator_binary)
+            .canonicalize()
+            .context("navigator plugin binary")?;
+        ensure!(
+            config.navigator_binary.is_file(),
+            "navigator binary must be a file"
+        );
+        ensure!(!config.lobbies.is_empty(), "configure at least one lobby");
+        let mut names = HashSet::new();
+        let mut addresses = HashSet::new();
+        let mut directories = HashSet::new();
+        for lobby in &mut config.lobbies {
+            ensure!(
+                !lobby.name.is_empty()
+                    && lobby.name.len() <= 48
+                    && lobby
+                        .name
+                        .bytes()
+                        .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+                    && names.insert(lobby.name.clone()),
+                "invalid or duplicate lobby name"
+            );
+            let port = lobby.address.port();
+            ensure!(
+                *lobby.address.ip() == Ipv4Addr::LOCALHOST
+                    && port != 0
+                    && port != config.bridge.port()
+                    && !(first..=last).contains(&port)
+                    && addresses.insert(lobby.address),
+                "invalid or duplicate lobby address"
+            );
+            lobby.directory = base
+                .join(&lobby.directory)
+                .canonicalize()
+                .with_context(|| format!("lobby {} directory", lobby.name))?;
+            ensure!(
+                lobby.directory.is_dir()
+                    && lobby.directory.join("pumpkin.toml").is_file()
+                    && directories.insert(lobby.directory.clone()),
+                "invalid or duplicate lobby directory"
+            );
+        }
+        let run_directory = base.join(&config.run_directory);
+        fs::create_dir_all(&run_directory)?;
+        config.run_directory = run_directory.canonicalize()?;
+        for (name, mode) in &mut config.gamemodes {
+            ensure!(
+                (1..=256).contains(&mode.max_players),
+                "{name}: max_players must be 1–256"
+            );
+            ensure!(
+                !name.is_empty()
+                    && name.len() <= 24
+                    && name
+                        .bytes()
+                        .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-'),
+                "invalid gamemode ID {name:?}"
+            );
+            mode.template = base
+                .join(&mode.template)
+                .canonicalize()
+                .with_context(|| format!("template for {name}"))?;
+            ensure!(
+                mode.template.is_dir() && mode.template.join("pumpkin.toml").is_file(),
+                "{name} template must contain pumpkin.toml"
+            );
+            ensure!(
+                !config.run_directory.starts_with(&mode.template)
+                    && !mode.template.starts_with(&config.run_directory),
+                "{name} template and run directory must be separate"
+            );
+        }
+        config.navigator().layout().map_err(anyhow::Error::msg)?;
+        Ok(config)
+    }
+
+    pub fn navigator(&self) -> NavigatorConfig {
+        NavigatorConfig {
+            menu: self.menu.clone(),
+            gamemodes: self
+                .gamemodes
+                .iter()
+                .map(|(id, mode)| {
+                    (
+                        id.clone(),
+                        MenuEntry {
+                            label: mode.label.clone(),
+                            icon: mode.icon.clone(),
+                            menu_slot: mode.menu_slot,
+                        },
+                    )
+                })
+                .collect(),
+        }
+    }
+}
+
+fn default_navigator_binary() -> PathBuf {
+    PathBuf::from(format!(
+        "{}pumpkin_dso_navigator{}",
+        std::env::consts::DLL_PREFIX,
+        std::env::consts::DLL_SUFFIX
+    ))
+}

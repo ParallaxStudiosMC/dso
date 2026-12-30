@@ -1,0 +1,6 @@
+/target/
+/velocity-dso-bridge/target/
+/parallax-dso.toml
+/bin/*
+/runtime/*
+/data/*.db

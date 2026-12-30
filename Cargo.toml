@@ -1,0 +1,13 @@
+﻿[workspace]
+resolver = "2"
+members = [
+    "pumpkin-dso",
+    "pumpkin-dso-navigator",
+    "shared-proto",
+]
+
+[workspace.dependencies]
+pumpkin-plugin-api = { git = "https://github.com/Pumpkin-MC/Pumpkin.git", rev = "07c5eb107981e8d8128d55bffa96ed9d1b480b6d" }
+serde = { version = "1.0", features = ["derive"] }
+shared-proto = { path = "shared-proto" }
+toml = "0.8"
