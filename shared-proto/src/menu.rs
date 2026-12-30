@@ -14,6 +14,7 @@ pub struct NavigatorConfig {
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(default, deny_unknown_fields)]
 pub struct MenuSettings {
+    pub enabled: bool,
     pub title: String,
     pub rows: u8,
     pub compass_name: String,
@@ -24,6 +25,7 @@ pub struct MenuSettings {
 impl Default for MenuSettings {
     fn default() -> Self {
         Self {
+            enabled: true,
             title: "Parallax Network".into(),
             rows: 3,
             compass_name: "Game Menu".into(),
@@ -116,6 +118,20 @@ mod tests {
             .get_mut("bridge")
             .expect("configured mode")
             .menu_slot = Some(0);
+        assert!(config.layout().is_err());
+    }
+
+    #[test]
+    fn chest_sizes_check_slot_bounds() {
+        let mut config = NavigatorConfig::default();
+        config.menu.lobby.menu_slot = Some(26);
+        assert!(config.layout().is_ok());
+        config.menu.lobby.menu_slot = Some(27);
+        assert!(config.layout().is_err());
+        config.menu.rows = 6;
+        config.menu.lobby.menu_slot = Some(53);
+        assert!(config.layout().is_ok());
+        config.menu.lobby.menu_slot = Some(54);
         assert!(config.layout().is_err());
     }
 }
