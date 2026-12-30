@@ -27,6 +27,7 @@ async fn main() -> Result<()> {
     let task = tokio::spawn(manager::run(listener, config, path, token, stopped));
     tokio::select! {
         result = tokio::signal::ctrl_c() => { result?; }
+        _ = terminate_signal() => {}
         _ = async {
             use tokio::io::{AsyncBufReadExt, BufReader};
             let mut lines = BufReader::new(tokio::io::stdin()).lines();
@@ -38,4 +39,17 @@ async fn main() -> Result<()> {
     let _ = shutdown.send(());
     task.await?;
     Ok(())
+}
+
+#[cfg(unix)]
+async fn terminate_signal() {
+    match tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()) {
+        Ok(mut signal) => { signal.recv().await; }
+        Err(error) => eprintln!("Could not listen for SIGTERM: {error}"),
+    }
+}
+
+#[cfg(not(unix))]
+async fn terminate_signal() {
+    std::future::pending::<()>().await;
 }

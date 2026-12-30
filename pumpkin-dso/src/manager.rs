@@ -72,6 +72,7 @@ pub async fn run(
     let instances: Arc<Mutex<HashMap<String, InstanceInfo>>> = Arc::default();
     let (events, mut bridge_events) = mpsc::channel(256);
     let (cancel_boots, _) = watch::channel(false);
+    let (stop_lobbies, _) = watch::channel(false);
     let config = Arc::new(config);
     let (lobby_sender, mut lobby_events) = mpsc::channel(128);
     let mut lobby_tasks = JoinSet::new();
@@ -90,7 +91,7 @@ pub async fn run(
             lobby.clone(),
             config_path.clone(),
             lobby_sender.clone(),
-            cancel_boots.subscribe(),
+            stop_lobbies.subscribe(),
         ));
     }
     let mut manager = Manager {
@@ -181,6 +182,7 @@ pub async fn run(
         }
     }
     while manager.stops.join_next().await.is_some() {}
+    stop_lobbies.send_replace(true);
     while lobby_tasks.join_next().await.is_some() {}
 }
 
