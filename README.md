@@ -15,6 +15,10 @@ mvn -f velocity-dso-bridge/pom.xml package
 - On Linux, build for the VPS OS and CPU architecture, run `target/release/pumpkin-dso`, and copy `libpumpkin_dso_navigator.so` into each lobby's `plugins/`.
 - On either platform, copy `velocity-dso-bridge/target/velocity-dso-bridge-0.1.0.jar` into Velocity's `plugins/`.
 
+## Draft a release
+
+Push a tag beginning with `v` (for example, `git tag v1.2.0` followed by `git push origin v1.2.0`). GitHub Actions builds x86-64 Windows and Linux archives containing the DSO executable, both Rust plugins, example configuration, and this README. Once both builds succeed, it creates a draft release with GitHub-generated title and notes. Review and publish the draft in GitHub Releases. The Velocity bridge JAR is built separately and is not included in these archives. Push the workflow and desired source changes before tagging; the tag selects the exact revision to build.
+
 ## Configure
 
 1. Copy [dso-config.toml](dso-config.toml) to the desired orchestrator config path. Set `pumpkin_binary` to the executable's path and `run_directory` to a writable directory for disposable copies. Relative paths resolve from the DSO config file. Set `PARALLAX_DSO_CONFIG` on the orchestrator when the config is outside its working directory. Set `navigator_binary` to the navigator plugin, which the orchestrator copies to each game.

@@ -1,0 +1,65 @@
+name: Draft release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            artifact: parallax-dso-windows-x86_64.zip
+          - os: ubuntu-latest
+            artifact: parallax-dso-linux-x86_64.tar.gz
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Rust
+        run: rustup update stable && rustup default stable
+      - name: Build Rust components
+        run: cargo build --release --locked -p pumpkin-dso -p pumpkin-dso-navigator -p pumpkin-dso-autostart
+      - name: Package Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path package | Out-Null
+          Copy-Item target/release/pumpkin-dso.exe, target/release/pumpkin_dso_navigator.dll, target/release/pumpkin_dso_autostart.dll, dso-config.toml, README.md package/
+          Compress-Archive -Path package/* -DestinationPath '${{ matrix.artifact }}'
+      - name: Package Linux
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          mkdir package
+          cp target/release/pumpkin-dso target/release/libpumpkin_dso_navigator.so target/release/libpumpkin_dso_autostart.so dso-config.toml README.md package/
+          tar -czf '${{ matrix.artifact }}' -C package .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ matrix.artifact }}
+          path: ${{ matrix.artifact }}
+          if-no-files-found: error
+
+  release:
+    name: Create draft release
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Create release draft with generated title and notes
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: gh release create "$RELEASE_TAG" dist/*.zip dist/*.tar.gz --draft --generate-notes --verify-tag
