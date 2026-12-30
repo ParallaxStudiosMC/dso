@@ -118,7 +118,7 @@ impl Plugin for Navigator {
         context
             .register_command(command.then(target), PERMISSION.into())
             .await;
-        if managed_game {
+        if managed_game || !config.menu.enabled {
             context.register_event_handler::<PlayerJoinEvent, _>(
                 RemoveOldCompass,
                 EventPriority::Normal,
@@ -205,6 +205,10 @@ impl EventHandler<PlayerJoinEvent> for RemoveOldCompass {
 
 struct Reset<'a>(&'a AtomicBool);
 
+fn formatted(text: &str) -> TextComponent {
+    TextComponent::from_legacy_string_with_code(text, '&')
+}
+
 impl Drop for Reset<'_> {
     fn drop(&mut self) {
         self.0.store(false, Ordering::Release);
@@ -228,13 +232,12 @@ impl Menu {
         if self.is_open(player) {
             return;
         }
-        let gui = Gui::new(self.screen, TextComponent::text(&self.title));
+        let gui = Gui::new(self.screen, formatted(&self.title));
         gui.set_allow_grab_items(false).await;
         gui.set_allow_put_items(false).await;
         for (&slot, (_, entry)) in &self.entries {
             let item = ItemStack::new(&entry.icon, 1);
-            item.set_custom_name(Some(TextComponent::text(&entry.label)))
-                .await;
+            item.set_custom_name(Some(formatted(&entry.label))).await;
             gui.set_item(slot.into(), item).await;
         }
         player.close_inventory().await;
@@ -252,9 +255,9 @@ impl Menu {
             if !item
                 .get_custom_name()
                 .await
-                .is_some_and(|name| name.get_text() == self.compass_name)
+                .is_some_and(|name| name.to_json() == formatted(&self.compass_name).to_json())
             {
-                item.set_custom_name(Some(TextComponent::text(&self.compass_name)))
+                item.set_custom_name(Some(formatted(&self.compass_name)))
                     .await;
                 player.set_inventory_item(self.compass_slot, occupied).await;
             }
@@ -288,7 +291,7 @@ impl Menu {
         }
         let compass = ItemStack::new("minecraft:compass", 1);
         compass
-            .set_custom_name(Some(TextComponent::text(&self.compass_name)))
+            .set_custom_name(Some(formatted(&self.compass_name)))
             .await;
         compass
             .set_custom_data(

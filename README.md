@@ -47,6 +47,8 @@ In `lobby-1`, players right-click the **Game Menu** compass in hotbar slot 1 to 
 
 Edit `[menu]` in `dso-config.toml` to change the title, `compass_name`, `compass_slot` (1–9), or number of chest rows (1–6). Edit `[menu.lobby]` and the `label`, `icon`, and optional `menu_slot` in each gamemode to configure the buttons. Chest slots count from zero at the upper-left corner. Unassigned buttons fill available slots. Restart the lobby and let managed instances restart to apply changes.
 
+Set `rows = 3` for a 27-slot single chest or `rows = 6` for a 54-slot double chest. Titles, compass names, and button labels support Minecraft legacy formatting codes with `&`, for example `title = "&bGame &lMenu"` and `label = "&aBridge"`; `&r` resets formatting. Set `enabled = false` under `[menu]` to disable the built-in compass and menu when using another GUI. `/dsojoin` remains available, and previously issued DSO compasses are removed when players join.
+
 Players and NPCs can use `/dsojoin <gamemode>`, such as `/dsojoin bridge`. For an NPC click, configure the NPC to execute the command as the interacting player. `/dsojoin lobby` returns the player to `lobby-1`. The navigator accepts the command on Pumpkin as well, so an NPC plugin that dispatches commands locally can forward the request to Velocity.
 
 When a server disconnects a player, Velocity tries to send them to a healthy lobby and shows the instance name and kick reason in chat. If the connection drops without a kick packet, it shows a short connection-loss message. Keep `failover-on-unexpected-server-disconnect = true` under `[advanced]` in `velocity.toml` so Velocity can recover abrupt connection losses. [Velocity configuration reference](https://docs.papermc.io/velocity/configuration/)

@@ -25,7 +25,10 @@ address = "127.0.0.1:25577"
 directory = "../runtime/lobby-1"
 
 [menu]
+# Set false to use an external menu; /dsojoin remains available.
+enabled = true
 title = "Parallax Network"
+# Each row has 9 slots: 3 rows is a single chest, 6 is a double chest.
 rows = 3
 compass_name = "Game Menu"
 compass_slot = 1
