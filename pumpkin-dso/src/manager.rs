@@ -235,6 +235,17 @@ impl Manager {
         let name = if let Some(instance) = ready.or_else(starting) {
             instance.name.clone()
         } else {
+            if mode.persistent
+                && instances
+                    .values()
+                    .any(|instance| instance.gamemode == gamemode)
+            {
+                self.fail(
+                    uuid,
+                    "This persistent world is full or shutting down. Try again shortly.",
+                );
+                return;
+            }
             let [first, last] = self.config.ports;
             let Some((port, reservation)) = (first..=last)
                 .filter(|port| !instances.values().any(|instance| instance.port == *port))

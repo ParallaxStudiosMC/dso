@@ -50,7 +50,10 @@ pub struct Lobby {
 #[derive(Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Gamemode {
-    pub template: PathBuf,
+    #[serde(default)]
+    pub persistent: bool,
+    pub template: Option<PathBuf>,
+    pub directory: Option<PathBuf>,
     pub label: String,
     pub icon: String,
     pub menu_slot: Option<u8>,
@@ -174,19 +177,49 @@ impl Config {
                         .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-'),
                 "invalid gamemode ID {name:?}"
             );
-            mode.template = base
-                .join(&mode.template)
+            ensure!(
+                mode.persistent == mode.directory.is_some()
+                    && mode.persistent != mode.template.is_some(),
+                "{name}: persistent modes need directory; temporary modes need template"
+            );
+            let path = if mode.persistent {
+                &mut mode.directory
+            } else {
+                &mut mode.template
+            };
+            let path = path.as_mut().context("missing gamemode directory")?;
+            *path = base
+                .join(&*path)
                 .canonicalize()
-                .with_context(|| format!("template for {name}"))?;
+                .with_context(|| format!("server directory for {name}"))?;
             ensure!(
-                mode.template.is_dir() && mode.template.join("pumpkin.toml").is_file(),
-                "{name} template must contain pumpkin.toml"
+                path.is_dir() && path.join("pumpkin.toml").is_file(),
+                "{name} server directory must contain pumpkin.toml"
             );
             ensure!(
-                !config.run_directory.starts_with(&mode.template)
-                    && !mode.template.starts_with(&config.run_directory),
-                "{name} template and run directory must be separate"
+                !config.run_directory.starts_with(&*path)
+                    && !path.starts_with(&config.run_directory),
+                "{name} server directory and run directory must be separate"
             );
+            if mode.persistent {
+                ensure!(
+                    directories
+                        .iter()
+                        .all(|other| !path.starts_with(other) && !other.starts_with(&*path)),
+                    "{name} persistent directory overlaps another server directory"
+                );
+                directories.insert(path.clone());
+            }
+        }
+        for (name, mode) in &config.gamemodes {
+            if let Some(template) = &mode.template {
+                ensure!(
+                    directories
+                        .iter()
+                        .all(|other| !template.starts_with(other) && !other.starts_with(template)),
+                    "{name} template overlaps a lobby or persistent server directory"
+                );
+            }
         }
         config.navigator().layout().map_err(anyhow::Error::msg)?;
         Ok(config)

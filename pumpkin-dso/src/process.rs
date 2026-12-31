@@ -3,7 +3,7 @@ use anyhow::{Context, Result, bail, ensure};
 use std::{
     fs,
     net::{Ipv4Addr, TcpListener},
-    path::Path,
+    path::{Path, PathBuf},
     process::Stdio,
     sync::Arc,
     time::Duration,
@@ -20,7 +20,21 @@ use toml::Value;
 
 pub struct InstanceProcess {
     pub child: Child,
-    directory: TempDir,
+    directory: RunDirectory,
+}
+
+enum RunDirectory {
+    Temporary(TempDir),
+    Persistent { path: PathBuf, _lock: fs::File },
+}
+
+impl RunDirectory {
+    fn path(&self) -> &Path {
+        match self {
+            Self::Temporary(dir) => dir.path(),
+            Self::Persistent { path, .. } => path,
+        }
+    }
 }
 
 pub async fn launch(
@@ -98,21 +112,46 @@ impl InstanceProcess {
         if !matches!(timeout(grace, graceful).await, Ok(Ok(_)))
             && let Err(error) = self.child.kill().await
         {
-            let directory = self.directory.keep();
-            tracing::error!(%error, path = %directory.display(), "Could not stop child; retained run directory");
+            if let RunDirectory::Temporary(directory) = self.directory {
+                let directory = directory.keep();
+                tracing::error!(%error, path = %directory.display(), "Could not stop child; retained run directory");
+            } else {
+                tracing::error!(%error, "Could not stop persistent child");
+            }
             return;
         }
-        if let Err(error) = self.directory.close() {
+        if let RunDirectory::Temporary(directory) = self.directory
+            && let Err(error) = directory.close()
+        {
             tracing::warn!(%error, "Could not remove run directory");
         }
     }
 }
 
-fn prepare(config: &Config, mode: &Gamemode, port: u16) -> Result<TempDir> {
-    let directory = tempfile::Builder::new()
-        .prefix("parallax-")
-        .tempdir_in(&config.run_directory)?;
-    copy_tree(&mode.template, directory.path())?;
+fn prepare(config: &Config, mode: &Gamemode, port: u16) -> Result<RunDirectory> {
+    let directory = if mode.persistent {
+        let path = mode
+            .directory
+            .clone()
+            .context("missing persistent directory")?;
+        let lock = fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(path.join(".parallax-dso.lock"))?;
+        lock.try_lock()
+            .context("persistent world is already in use")?;
+        RunDirectory::Persistent { path, _lock: lock }
+    } else {
+        let directory = tempfile::Builder::new()
+            .prefix("parallax-")
+            .tempdir_in(&config.run_directory)?;
+        copy_tree(
+            mode.template.as_deref().context("missing template")?,
+            directory.path(),
+        )?;
+        RunDirectory::Temporary(directory)
+    };
     let plugins = directory.path().join("plugins");
     fs::create_dir_all(&plugins)?;
     let binary_name = config
@@ -176,4 +215,52 @@ fn copy_tree(source: &Path, destination: &Path) -> Result<()> {
         }
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn persistent_directory_is_reused_and_locked() -> Result<()> {
+        let scratch = tempfile::tempdir()?;
+        let server = scratch.path().join("server");
+        fs::create_dir(&server)?;
+        fs::write(server.join("pumpkin.toml"), "")?;
+        fs::write(server.join("world-marker"), "saved world")?;
+        let navigator = scratch.path().join("navigator.dll");
+        fs::write(&navigator, "plugin")?;
+        let mut config: Config = toml::from_str(
+            r#"
+            bridge = "127.0.0.1:9001"
+            pumpkin_binary = "pumpkin"
+            run_directory = "runs"
+            ports = [25580, 25590]
+            idle_timeout_secs = 10
+            request_timeout_secs = 8
+            stop_grace_secs = 5
+            lobbies = []
+            [gamemodes.survival]
+            persistent = true
+            directory = "server"
+            label = "Survival"
+            icon = "minecraft:grass_block"
+            max_players = 10
+        "#,
+        )?;
+        config.navigator_binary = navigator;
+        let mut mode = config.gamemodes["survival"].clone();
+        mode.directory = Some(server.clone());
+        let first = prepare(&config, &mode, 25580)?;
+        assert_eq!(first.path(), server);
+        assert!(prepare(&config, &mode, 25581).is_err());
+        fs::write(first.path().join("world-marker"), "updated world")?;
+        drop(first);
+        let reopened = prepare(&config, &mode, 25581)?;
+        assert_eq!(
+            fs::read_to_string(reopened.path().join("world-marker"))?,
+            "updated world"
+        );
+        Ok(())
+    }
 }

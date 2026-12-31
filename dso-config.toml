@@ -51,3 +51,13 @@ label = "Bridge"
 icon = "minecraft:blue_terracotta"
 max_players = 8
 menu_slot = 15
+
+# For a persistent gamemode, use an existing, stopped Pumpkin server directory
+# instead of template. Only one instance of this world can run at a time.
+# [gamemodes.survival]
+# persistent = true
+# directory = "../servers/survival"
+# label = "Survival"
+# icon = "minecraft:grass_block"
+# max_players = 20
+# menu_slot = 13

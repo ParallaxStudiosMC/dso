@@ -1,2 +1,2 @@
-velocity-dso-bridge/** linguist-detectable=false
-# this folder is intentionally excluded from GitHub Linguist as it is a simple bridge function, it does not mean the DSO uses Java code, just the bridge requires JVM-compatible code.
+velocity-dso-bridge/** -linguist-detectable
+# This folder is excluded from GitHub's language statistics.

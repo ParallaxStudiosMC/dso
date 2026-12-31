@@ -353,7 +353,7 @@ dependencies = [
 
 [[package]]
 name = "pumpkin-dso"
-version = "0.1.0"
+version = "1.3.0"
 dependencies = [
  "anyhow",
  "futures-util",
@@ -371,7 +371,7 @@ dependencies = [
 
 [[package]]
 name = "pumpkin-dso-autostart"
-version = "0.1.0"
+version = "1.3.0"
 dependencies = [
  "pumpkin-plugin-api",
  "serde",
@@ -381,7 +381,7 @@ dependencies = [
 
 [[package]]
 name = "pumpkin-dso-navigator"
-version = "0.1.0"
+version = "1.3.0"
 dependencies = [
  "pumpkin-plugin-api",
  "shared-proto",
@@ -510,7 +510,7 @@ dependencies = [
 
 [[package]]
 name = "shared-proto"
-version = "0.1.0"
+version = "1.3.0"
 dependencies = [
  "serde",
 ]
