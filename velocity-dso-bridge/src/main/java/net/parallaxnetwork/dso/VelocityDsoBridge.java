@@ -174,6 +174,16 @@ public final class VelocityDsoBridge {
         }
         String failed = event.getServer().getServerInfo().getName();
         Lobby failedLobby = lobbies.get(failed);
+        // A kick packet applies to this player, not the health of the backend.
+        // Preserve the supervisor's readiness state for everyone else.
+        if (failedLobby != null && event.getServerKickReason().isPresent()) {
+            RegisteredServer alternative = availableLobby(failed);
+            if (alternative != null) {
+                event.setResult(KickedFromServerEvent.RedirectPlayer.create(
+                    alternative, event.getServerKickReason().orElse(Component.empty())));
+            }
+            return null;
+        }
         if (failedLobby != null) {
             failedLobby.ready.set(false);
         }
