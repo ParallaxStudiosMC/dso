@@ -1,2 +1,1 @@
-velocity-dso-bridge/** -linguist-detectable
-# This folder is excluded from GitHub's language statistics.
+velocity-dso-bridge/** linguist-detectable=false
